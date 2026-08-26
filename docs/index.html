@@ -1,0 +1,300 @@
+Search Intelligence: Content Review Prioritization Using Search Performance Signals
+Abstract
+
+This study asks whether observable search-performance signals can help prioritize content pages for review or improvement. A Random Forest classifier was trained using Google Search Console signals including impressions, average position, and previous-day search signals. A time-aware split was used, with observations before February 25, 2025 used for training and later observations used for testing. On the held-out test period, the model achieved a measured ROC-AUC of 0.829, with 0.162 precision, 0.778 recall, and 0.268 F1, outperforming a simple majority-class baseline on the positive-outcome metrics. The results are directional decision-support evidence: the model can help rank content for human review, but its relatively low precision and observed high-confidence false positives mean that predictions should not be treated as guaranteed outcomes or automatic actions.
+
+1. Introduction / Problem Statement
+
+Search teams often need to decide which content deserves attention first. Reviewing every content item manually is inefficient, while relying only on subjective judgment can make prioritization inconsistent.
+
+This study investigates the following question:
+
+Which observable search and engagement signals can help identify content pages that are worth reviewing or improving?
+
+The practical decision supported by this work is content-review prioritization. Instead of treating every page equally, the model produces a ranked queue based on measurable search-performance signals.
+
+The goal is not to prove that a particular signal causes a change in search performance. Instead, the goal is to determine whether available signals contain enough predictive information to provide useful, repeatable decision-support.
+
+2. Data
+
+The analysis uses the FlyRank ML Internship dataset, focusing on the fact_content_daily_performance table.
+
+The table contains daily content-level observations including:
+
+Google Search Console impressions
+Google Search Console clicks
+Google Search Console average position
+Previous-day search-performance signals
+Google Analytics availability and engagement fields
+Organic, direct, referral, social, paid, and AI-related session fields
+
+The working analysis covers available observations from January 27, 2025 through March 21, 2025. February 2025 was used as the main development period for feature construction and model evaluation.
+
+The modeling dataset contained 70,080 usable observations after removing rows with missing values in the selected features and target.
+
+The model uses five predictive features:
+
+gsc_impressions
+gsc_avg_position
+prev_impressions
+prev_clicks
+prev_position
+
+Client identifiers were not used as predictive features.
+
+The public version of this research does not expose client names, domains, private queries, URLs, credentials, or raw data exports.
+
+3. Methodology
+3.1 Research Design
+
+The analysis treats the task as a binary classification problem. The model estimates whether an observation belongs to the defined positive outcome.
+
+The objective is not to automate content decisions. Instead, the predicted probability is used as a ranking signal for prioritization.
+
+3.2 Features
+
+The model uses five observable search-performance features:
+
+Feature	Description
+gsc_impressions	Current search impressions
+gsc_avg_position	Current average search position
+prev_impressions	Previous-day impressions
+prev_clicks	Previous-day clicks
+prev_position	Previous-day average position
+
+Previous-day features are constructed from information available before the prediction point.
+
+Future-window outcomes and target-derived information were excluded from the model inputs to reduce leakage risk.
+
+3.3 Model
+
+A Random Forest Classifier was selected as the primary model.
+
+The model was configured with:
+
+200 trees
+Maximum depth: 8
+Minimum samples per leaf: 20
+Balanced class weighting
+Fixed random seed of 42
+
+Random Forest was selected because it can capture nonlinear relationships between search-performance signals without requiring a simple linear relationship between each feature and the outcome.
+
+3.4 Validation Design
+
+A time-aware validation split was used.
+
+The split date was:
+
+February 25, 2025
+
+Observations before the split were used for training, while observations on or after the split were held out for testing.
+
+Training set
+53,514 observations
+Positive target rate: 8.18%
+Test set
+16,566 observations
+Positive target rate: 6.36%
+
+This approach avoids randomly mixing earlier and later observations and provides a more realistic evaluation of performance on later data.
+
+4. Results
+4.1 Model Performance
+
+The Random Forest achieved:
+
+Metric	Random Forest
+Precision	0.162
+Recall	0.778
+F1	0.268
+ROC-AUC	0.829
+
+The model therefore identified a large share of the positive test observations, with a measured recall of approximately 77.8%.
+
+However, precision was substantially lower at approximately 16.2%, meaning that many of the observations prioritized by the model were not positive cases in the held-out period.
+
+This makes the model more suitable for screening and prioritization than for automatic decision-making.
+
+4.2 Baseline Comparison
+
+The first reference point was a simple majority-class classifier.
+
+Because the target is imbalanced, the majority-class baseline predicts the negative class for every observation.
+
+Its measured performance was:
+
+Model	Precision	Recall	F1	ROC-AUC
+Majority Baseline	0.000	0.000	0.000	0.500
+Random Forest	0.162	0.778	0.268	0.829
+
+The Random Forest therefore provided measurable predictive separation beyond the simple majority-class reference.
+
+This comparison should be interpreted as a baseline reference rather than evidence that the model is production-ready.
+
+5. Feature Interpretation
+
+The measured Random Forest feature importance was:
+
+Feature	Importance
+gsc_avg_position	0.292
+prev_position	0.271
+gsc_impressions	0.254
+prev_impressions	0.127
+prev_clicks	0.055
+
+The model relied most heavily on current and previous-day position signals, followed by current impressions.
+
+Previous-day clicks had the lowest measured feature importance among the five inputs.
+
+These values describe how the Random Forest used the available features. They represent model-level associations, not evidence that changing one feature will cause the target outcome to change.
+
+6. Error Analysis
+
+The held-out test set contained 4,472 prediction errors.
+
+The inspected high-confidence errors included false positives where:
+
+the model predicted a positive outcome;
+the observed outcome was negative;
+the model nevertheless assigned a high predicted probability.
+
+Several inspected false positives had predicted probabilities above 0.99.
+
+This is an important limitation because it demonstrates that model confidence does not guarantee correctness.
+
+The model score should therefore be interpreted as a prioritization signal, rather than a guaranteed prediction.
+
+Human review should remain part of the decision process.
+
+7. Ranked Recommendations
+
+The model was converted into a ranked content-review queue using its predicted probability.
+
+Higher scores receive higher priority for review.
+
+The resulting queue uses two action labels:
+
+REVIEW — higher-priority observation requiring human inspection.
+MONITOR — lower-priority observation that does not receive immediate review priority.
+
+The queue also includes a simple reason code based on observable search signals.
+
+Example reason codes
+
+POSITION_WORSENING
+
+The current position signal is worse than the previous observed position.
+
+SEARCH_SIGNAL
+
+The observation receives a high model score based on the available search-performance signals without a detected position-worsening condition.
+
+Top-ranked observations
+
+The highest-ranked content observations received scores ranging approximately from 0.980 to 0.995.
+
+The final queue was deduplicated at the content level so that each content item appears once in the top-ten review.
+
+The ranked queue is intended to answer:
+
+Which content should a reviewer look at first?
+
+It is not intended to answer:
+
+Which content must be changed?
+
+That distinction is important because the model produces decision-support evidence rather than an automatic content strategy.
+
+8. Limitations & Honest Framing
+
+Several limitations should be considered when interpreting these results.
+
+First, the model measures associations between observable search signals and the defined outcome. It does not establish causality.
+
+Second, the model was evaluated using a time-aware holdout period. Performance may therefore differ on other time periods, clients, or content populations.
+
+Third, the model achieved relatively low precision despite high recall. This means that a substantial number of high-priority predictions can still be false positives.
+
+Fourth, the error analysis identified cases where the model was highly confident but incorrect. This limits the usefulness of raw probability as an automatic decision threshold.
+
+Finally, the current findings should be described as observed, measured, and directional rather than as proof of how search algorithms work.
+
+The recommended use is therefore:
+
+Decision-support for content prioritization, followed by human review.
+
+9. Ranked Action Playbook
+
+The model can be translated into a practical review workflow:
+
+1. Review high-score content first
+
+Start with the highest-scoring content because these observations have the strongest model-based priority.
+
+2. Check the underlying search signals
+
+Review impressions, average position, and previous-day signals before deciding whether the recommendation is meaningful.
+
+3. Investigate position-related signals
+
+Where POSITION_WORSENING is present, verify whether the movement is persistent enough to justify review.
+
+4. Check for false-positive conditions
+
+A high model score should not automatically trigger a content change. Sparse observations, temporary movements, or unusual search behavior may make a recommendation misleading.
+
+5. Take action only after review
+
+Possible actions include:
+
+content review
+metadata review
+further monitoring
+deeper search-performance analysis
+
+The model should prioritize the investigation rather than determine the final action automatically.
+
+10. Reproducibility
+
+The analysis is implemented in the project repository under work/.
+
+The workflow includes:
+
+Data preparation
+Feature construction
+Target construction
+Time-aware validation
+Random Forest training
+Baseline comparison
+Feature interpretation
+Error analysis
+Ranked recommendations
+
+The analysis can be reproduced by executing the committed Capstone notebook using the documented feature definitions and validation design.
+
+Repository:
+[https://github.com/ArsanyRefaat/flyrank-ml-internship]
+
+Capstone notebook:
+work/notebooks/capstone.ipynb
+
+11. Conclusion
+
+This study shows that observable search-performance signals contain measurable predictive information for content-review prioritization in the analyzed dataset.
+
+The Random Forest achieved a measured ROC-AUC of 0.829 and recall of 0.778 on a time-aware holdout period, while precision remained relatively low at 0.162.
+
+The strongest model-level signals were current average position, previous-day position, and current impressions.
+
+The resulting ranking system can therefore serve as a decision-support tool for prioritizing human review, but the observed false positives demonstrate why model scores should not be treated as guaranteed outcomes.
+
+12. Acknowledgments & Data Credit
+
+This research was completed as part of the FlyRank ML Internship.
+
+Built on the FlyRank ML Internship dataset.
+
+Data source: FlyRank
+
+The analysis follows the internship's public-safe requirements and does not expose client names, domains, private queries, credentials, or raw exports.
