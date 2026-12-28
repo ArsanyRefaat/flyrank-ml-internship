@@ -1,5 +1,7 @@
 # FlyRank ML Internship — Starter Repo
 
+> **My work in this repo:** the starter material below is FlyRank's. What I built is in [`work/`](work/) — eight weekly notebooks and the capstone — and the capstone write-up is [`docs/index.html`](docs/index.html).
+
 **Applied Search Intelligence: Google Search Ranking & Discoverability**
 
 This is the starting point for the FlyRank ML Internship. You **clone it into your own public
